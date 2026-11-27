@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Veedhi's E-Commerce Store</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            margin: 0;
+            background-color: #f4f4f4;
+        }
+
+        header {
+            background-color: #243b64;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .filters {
+            padding: 20px;
+            text-align: center;
+        }
+
+        input, select {
+            padding: 10px;
+            margin: 5px;
+        }
+
+        #items {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .box {
+            background-color: white;
+            padding: 15px;
+            text-align: center;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px lightgray;
+        }
+
+        .box img {
+            width: 100%;
+            height: 180px;
+            object-fit: contain;
+        }
+
+        .box h3 {
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px;
+            background-color: #243b64;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        button:hover {
+            background-color: #4169a1;
+        }
+
+        #moreBtn {
+            display: block;
+            margin: 20px auto;
+        }
+
+        #cart {
+            background-color: white;
+            padding: 15px;
+            margin: 20px;
+            text-align: center;
+        }
+
+        @media (max-width: 900px) {
+            #items {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 500px) {
+            #items {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>My E-Commerce Store</h1>
+        <p>Shop Your Favourite Products</p>
+    </header>
+
+
+    <div id="cart">
+        <h2>Shopping Cart</h2>
+        <p>Cart Items: <span id="cCount">0</span></p>
+        <p>Total Price: $<span id="cTotal">0.00</span></p>
+    </div>
+
+    <div class="filters">
+        <input type="text" id="search" placeholder="Search products">
+
+        <select id="cat">
+            <option value="all">All Categories</option>
+        </select>
+
+        <select id="sort">
+            <option value="">Sorting Products</option>
+            <option value="low">Price: Loww to High</option>
+            <option value="high">Price: High to Low</option>
+            <option value="name">Name: A too Z</option>
+        </select>
+    </div>
+
+    <p id="loading" style="text-align:center;"></p>
+    <p id="error" style="text-align:center; color:red;"></p>
+
+    <div id="items"></div>
+
+    <button id="moreBtn">Loading More</button>
+
+
+    <script>
+        const API_URL = "https://fakestoreapi.com/products";
+
+        let products = [];
+        let cart = JSON.parse(localStorage.getItem("cart")) || [];
+        let showCount = 8;
+
+
+        async function getProducts() {
+            document.getElementById("loading").innerHTML = "Loading products...";
+
+            try {
+                let response = await fetch(API_URL);
+
+                if (!response.ok) {
+                    throw new Error("Failed to fetch products");
+                }
+
+                products = await response.json();
+
+                document.getElementById("loading").innerHTML = "";
+
+                showCats();
+                showItems();
+                showCart();
+            }
+            catch (error) {
+                document.getElementById("loading").innerHTML = "";
+                document.getElementById("error").innerHTML =
+                    "Error loading products. Please try again.";
+            }
+        }
+
+
+        function showCats() {
+            let catList = document.getElementById("cat");
+
+            let cats = [...new Set(products.map(function(product) {
+                return product.category;
+            }))];
+
+            cats.forEach(function(category) {
+                let option = document.createElement("option");
+                option.value = category;
+                option.textContent = category;
+                catList.appendChild(option);
+            });
+        }
+
+
+        function showItems() {
+            let itemList = document.getElementById("items");
+            itemList.innerHTML = "";
+
+            let searchVal = document.getElementById("search").value.toLowerCase();
+            let selectedCat = document.getElementById("cat").value;
+            let sortVal = document.getElementById("sort").value;
+
+            let filtered = products.filter(function(product) {
+                let nameMatch = product.title.toLowerCase().includes(searchVal);
+
+                let catMatch = selectedCat === "all" ||
+                    product.category === selectedCat;
+
+                return nameMatch && catMatch;
+            });
+
+
+            if (sortVal === "low") {
+                filtered.sort(function(a, b) {
+                    return a.price - b.price;
+                });
+            }
+            else if (sortVal === "high") {
+                filtered.sort(function(a, b) {
+                    return b.price - a.price;
+                });
+            }
+            else if (sortVal === "name") {
+                filtered.sort(function(a, b) {
+                    return a.title.localeCompare(b.title);
+                });
+            }
+
+            let visible = filtered.slice(0, showCount);
+
+            visible.forEach(function(product) {
+                let card = document.createElement("div");
+                card.className = "box";
+
+                let img = document.createElement("img");
+                img.src = product.image;
+                img.alt = product.title;
+                img.loading = "lazy";
+
+                let name = document.createElement("h3");
+                name.textContent = product.title;
+
+                let price = document.createElement("p");
+                price.textContent = "Price: $" + product.price;
+
+                let category = document.createElement("p");
+                category.textContent = "Category: " + product.category;
+
+                let btn = document.createElement("button");
+                btn.textContent = "Add to Cart";
+
+                btn.onclick = function() {
+                    addToCart(product);
+                };
+
+                card.appendChild(img);
+                card.appendChild(name);
+                card.appendChild(price);
+                card.appendChild(category);
+                card.appendChild(btn);
+
+                itemList.appendChild(card);
+            });
+
+
+            if (showCount >= filtered.length) {
+                document.getElementById("moreBtn").style.display = "none";
+            }
+            else {
+                document.getElementById("moreBtn").style.display = "block";
+            }
+        }
+
+
+        function addToCart(product) {
+            let oldItem = cart.find(function(item) {
+                return item.id === product.id;
+            });
+
+            if (oldItem) {
+                oldItem.quantity++;
+            }
+            else {
+                cart.push({
+                    id: product.id,
+                    title: product.title,
+                    price: product.price,
+                    quantity: 1
+                });
+            }
+
+            localStorage.setItem("cart", JSON.stringify(cart));
+            showCart();
+        }
+
+
+        function showCart() {
+            let count = cart.reduce(function(total, item) {
+                return total + item.quantity;
+            }, 0);
+
+            let total = cart.reduce(function(sum, item) {
+                return sum + (item.price * item.quantity);
+            }, 0);
+
+            document.getElementById("cCount").innerHTML = count;
+            document.getElementById("cTotal").innerHTML = total.toFixed(2);
+        }
+
+
+        document.getElementById("search").addEventListener("input", function() {
+            showCount = 8;
+            showItems();
+        });
+
+        document.getElementById("cat").addEventListener("change", function() {
+            showCount = 8;
+            showItems();
+        });
+
+        document.getElementById("sort").addEventListener("change", function() {
+            showItems();
+        });
+
+
+        document.getElementById("moreBtn").addEventListener("click", function() {
+            showCount = showCount + 8;
+            showItems();
+        });
+
+
+        getProducts();
+        showCart();
+
+    </script>
+</body>
+</html>
